@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: frontend-latency
+spec:
+  groups:
+    - name: Alerting
+      interval: 1m0s
+      rules:
+        - alert: 'frontend: High p99 Latency'
+          expr: 'histogram_quantile(0.99, sum by (service_namespace, service_name, le) (rate({otel_metric_name="dash0.spans.duration", service_name="frontend", service_namespace="opentelemetry-demo", dash0_operation_name!="", dash0_operation_name!="POST /api/checkout"}[5m]))) > $__threshold'
+          for: 5m0s
+          keep_firing_for: 0s
+          annotations:
+            summary: p99 latency on frontend is elevated
+            description: >-
+              The 99th-percentile span duration for frontend (excluding
+              POST /api/checkout, whose p99 is ~1.8s by design because
+              checkoutservice PlaceOrder chains payment, shipping and email)
+              has exceeded the threshold for 5 minutes. Typical p99 is
+              40-70ms. Check GET /api/recommendations and the
+              RecommendationService gRPC call first.
+            dash0-threshold-degraded: "0.5"
+            dash0-threshold-critical: "1"
+            dash0-enabled: "true"
+          labels:
+            priority: p1
